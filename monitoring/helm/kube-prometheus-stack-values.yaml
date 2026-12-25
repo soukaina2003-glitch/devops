@@ -1,0 +1,99 @@
+# Valeurs kube-prometheus-stack (Prometheus + Grafana + Alertmanager + exporters)
+# 100% open source / gratuit. Surchargez l'e-mail et le webhook Slack avant la demo.
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    resources:
+      requests:
+        cpu: 150m
+        memory: 512Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    storageSpec: {}
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 192Mi
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      group_by: ["alertname", "namespace"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      receiver: "null"
+      routes:
+        - matchers: ['severity="critical"']
+          receiver: "null"
+          continue: false
+    # Pour recevoir les notifications, remplacez le receiver "null" par Slack ou e-mail :
+    #   slack:
+    #     slack_configs:
+    #       - api_url: "https://hooks.slack.com/services/REMPLACER"
+    #         channel: "#alertes-devops"
+    #   email:
+    #     email_configs:
+    #       - to: "etudiant@exemple.com"
+    #         from: "alertes@exemple.com"
+    #         smarthost: "smtp.gmail.com:587"
+    #         auth_username: "alertes@exemple.com"
+    #         auth_password_file: "/etc/alertmanager/secrets/smtp-password"
+    receivers:
+      - name: "null"
+
+grafana:
+  enabled: true
+  adminUser: admin
+  # A changer avant toute exposition publique (ou via grafana.adminPassword).
+  adminPassword: change-me-grafana
+  defaultDashboardsEnabled: true
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: monitoring
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      access: proxy
+      url: http://loki-gateway.monitoring.svc.cluster.local
+      isDefault: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  persistence:
+    enabled: false
+
+nodeExporter:
+  enabled: true
+
+kubeStateMetrics:
+  enabled: true
+
+kubeEtcd:
+  enabled: false
+
+kubeControllerManager:
+  enabled: false
+
+kubeScheduler:
+  enabled: false
+
+kubeProxy:
+  enabled: false

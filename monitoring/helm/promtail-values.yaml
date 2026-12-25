@@ -1,0 +1,21 @@
+# Promtail : collecte les logs de tous les pods et les envoie a Loki
+config:
+  clients:
+    - url: http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push
+  snippets:
+    pipelineStages:
+      - cri: {}
+      - labels:
+          app: ""
+          namespace: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 192Mi
+
+tolerations:
+  - operator: Exists

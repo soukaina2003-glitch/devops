@@ -1,0 +1,118 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ecommerce-alert-rules
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+    app: ecommerce
+spec:
+  groups:
+    - name: ecommerce.availability
+      rules:
+        - alert: BackendDown
+          expr: up{job="ecommerce-backend"} == 0
+          for: 1m
+          labels:
+            severity: critical
+            team: devops
+          annotations:
+            summary: "Backend e-commerce indisponible"
+            description: "Prometheus ne joint plus /actuator/prometheus du backend depuis 1 minute (namespace {{ $labels.namespace }})."
+
+        - alert: AvailabilityBelowSLO
+          expr: avg_over_time(up{job="ecommerce-backend"}[1h]) < 0.995
+          for: 5m
+          labels:
+            severity: critical
+            team: devops
+          annotations:
+            summary: "Disponibilite sous l'objectif 99,5 %"
+            description: "Disponibilite sur 1 h : {{ $value | humanizePercentage }} (cible 99,5 %)."
+
+        - alert: DeploymentReplicasUnavailable
+          expr: kube_deployment_status_replicas_available{deployment=~"ecommerce-.*"} < kube_deployment_spec_replicas{deployment=~"ecommerce-.*"}
+          for: 2m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "Replicas manquants pour {{ $labels.deployment }}"
+            description: "{{ $value }} replica(s) disponible(s) contre {{ $labels.deployment }} attendu(s)."
+
+    - name: ecommerce.performance
+      rules:
+        - alert: HighErrorRate
+          expr: |
+            sum by (namespace) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (namespace) (rate(http_server_requests_seconds_count[5m])), 1)
+            > 0.05
+          for: 2m
+          labels:
+            severity: critical
+            team: devops
+          annotations:
+            summary: "Taux d'erreurs 5xx superieur a 5 %"
+            description: "Taux d'erreurs 5xx : {{ $value | humanizePercentage }}."
+
+        - alert: HighResponseLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le, namespace) (rate(http_server_requests_seconds_bucket[5m]))
+            ) > 0.3
+          for: 3m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "Latence P95 superieure a 300 ms"
+            description: "Latence P95 : {{ $value | humanizeDuration }} (cible < 300 ms)."
+
+        - alert: HighCpuUsage
+          expr: |
+            sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!="",container!="POD"}[5m]))
+            /
+            clamp_min(sum by (namespace, pod) (kube_pod_container_resource_limits{resource="cpu"}), 0.01)
+            > 0.8
+          for: 5m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "CPU eleve sur {{ $labels.pod }}"
+            description: "Utilisation CPU a {{ $value | humanizePercentage }} de la limite."
+
+        - alert: HighMemoryUsage
+          expr: |
+            sum by (namespace, pod) (container_memory_working_set_bytes{container!="",container!="POD"})
+            /
+            clamp_min(sum by (namespace, pod) (kube_pod_container_resource_limits{resource="memory"}), 1)
+            > 0.85
+          for: 5m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "Memoire elevee sur {{ $labels.pod }}"
+            description: "Utilisation memoire a {{ $value | humanizePercentage }} de la limite."
+
+        - alert: PodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"ecommerce-.*"}[10m]) > 2
+          for: 1m
+          labels:
+            severity: critical
+            team: devops
+          annotations:
+            summary: "Redemarrages repetes de {{ $labels.pod }}"
+            description: "{{ $value }} redemarrages en 10 minutes."
+
+        - alert: NodeCpuHigh
+          expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+          for: 5m
+          labels:
+            severity: warning
+            team: devops
+          annotations:
+            summary: "CPU du noeud {{ $labels.instance }} > 85 %"
+            description: "Utilisation CPU du noeud : {{ $value }} %."
