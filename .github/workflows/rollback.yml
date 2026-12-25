@@ -1,0 +1,45 @@
+name: Rollback Kubernetes
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environnement cible'
+        required: true
+        type: choice
+        options: [staging, production]
+      revision:
+        description: 'Revision cible (0 = revision precedente)'
+        required: false
+        default: '0'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Rollback ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Rollback des deployments (< 5 minutes)
+        env:
+          KUBE_CONFIG_B64: ${{ inputs.environment == 'production' && secrets.KUBE_CONFIG_PRODUCTION || secrets.KUBE_CONFIG_STAGING }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          if [ -z "$KUBE_CONFIG_B64" ]; then
+            echo "::error::Secret kubeconfig absent pour cet environnement"; exit 1
+          fi
+          echo "$KUBE_CONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          if [ "${{ inputs.environment }}" = "production" ]; then NS=ecommerce-prod; else NS=ecommerce-staging; fi
+          for DEPLOY in ecommerce-backend ecommerce-frontend; do
+            if [ "$REVISION" = "0" ]; then
+              kubectl -n "$NS" rollout undo deployment/"$DEPLOY"
+            else
+              kubectl -n "$NS" rollout undo deployment/"$DEPLOY" --to-revision="$REVISION"
+            fi
+            kubectl -n "$NS" rollout status deployment/"$DEPLOY" --timeout=180s
+          done
+          kubectl -n "$NS" rollout history deployment/ecommerce-backend

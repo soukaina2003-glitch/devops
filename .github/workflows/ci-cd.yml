@@ -1,0 +1,263 @@
+name: CI/CD - E-Commerce DevOps
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/ecommerce-backend
+  FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/ecommerce-frontend
+  NODE_VERSION: '20'
+  JAVA_VERSION: '17'
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # CI-01 / CI-02 / CI-03 : build, tests, couverture, qualite et securite code
+  # ---------------------------------------------------------------------------
+  quality:
+    name: Build, tests et qualite
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detection de secrets (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+          GITLEAKS_ENABLE_SUMMARY: 'true'
+
+      - name: Backend - Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Backend - compilation, tests et couverture JaCoCo
+        run: mvn -B clean verify
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+      - name: Backend - analyse SonarCloud (optionnel, si SONAR_TOKEN configure)
+        if: ${{ env.SONAR_TOKEN != '' }}
+        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.host.url=https://sonarcloud.io -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }} -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+
+      - name: Backend - rapport de couverture (artefact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco-report
+          path: target/site/jacoco
+          retention-days: 14
+
+      - name: Frontend - Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ecommerce-frontend/package-lock.json
+
+      - name: Frontend - installation
+        working-directory: ecommerce-frontend
+        run: npm ci
+
+      - name: Frontend - tests unitaires
+        working-directory: ecommerce-frontend
+        run: npm test
+
+      - name: Frontend - build de production
+        working-directory: ecommerce-frontend
+        run: npm run build
+
+      - name: Scan securite du code, des dependances, Docker et Terraform (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: sarif
+          output: trivy-fs.sarif
+
+      - name: Publication du rapport Trivy (SARIF)
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-fs.sarif
+
+  # ---------------------------------------------------------------------------
+  # CI-04 : images Docker versionnees, scan Trivy, publication GHCR (gratuit)
+  # ---------------------------------------------------------------------------
+  docker:
+    name: Images Docker et scan
+    runs-on: ubuntu-latest
+    needs: quality
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Calcul de la version d'image
+        id: meta
+        run: echo "version=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - name: Owner en minuscules pour GHCR
+        run: |
+          echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+          echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-backend" >> "$GITHUB_ENV"
+          echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-frontend" >> "$GITHUB_ENV"
+
+      - name: Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Connexion a GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.meta.outputs.version }}
+            ${{ env.BACKEND_IMAGE }}:latest
+          load: ${{ github.event_name == 'pull_request' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./ecommerce-frontend
+          file: ./ecommerce-frontend/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.version }}
+            ${{ env.FRONTEND_IMAGE }}:latest
+          load: ${{ github.event_name == 'pull_request' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan Trivy image backend (echec si CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.BACKEND_IMAGE }}:${{ steps.meta.outputs.version }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Scan Trivy image frontend (echec si CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.version }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+  # ---------------------------------------------------------------------------
+  # CD-01 : deploiement automatique en recette (staging) sur AKS
+  # ---------------------------------------------------------------------------
+  deploy-staging:
+    name: Deploiement recette (AKS)
+    runs-on: ubuntu-latest
+    needs: docker
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploiement Kubernetes - overlay staging
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_STAGING }}
+          IMAGE_TAG: ${{ needs.docker.outputs.version }}
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          if [ -z "$KUBE_CONFIG_B64" ]; then
+            echo "::notice::KUBE_CONFIG_STAGING non configure : deploiement staging ignore."
+            exit 0
+          fi
+          echo "$KUBE_CONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          kubectl version --client
+          kubectl apply -k k8s/overlays/staging
+          kubectl -n ecommerce-staging set image deployment/ecommerce-backend \
+            ecommerce-backend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-backend:${IMAGE_TAG}
+          kubectl -n ecommerce-staging set image deployment/ecommerce-frontend \
+            ecommerce-frontend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-frontend:${IMAGE_TAG}
+          kubectl -n ecommerce-staging rollout status deployment/ecommerce-backend --timeout=300s
+          kubectl -n ecommerce-staging rollout status deployment/ecommerce-frontend --timeout=300s
+          if [ -n "$STAGING_URL" ]; then
+            for i in $(seq 1 12); do
+              if curl -fsS "$STAGING_URL/health" >/dev/null; then echo "Recette OK"; exit 0; fi
+              sleep 10
+            done
+            echo "Health check recette en echec"; exit 1
+          fi
+
+  # ---------------------------------------------------------------------------
+  # CD-01 : deploiement production soumis a validation manuelle (GitHub Environment)
+  # ---------------------------------------------------------------------------
+  deploy-production:
+    name: Deploiement production (validation manuelle)
+    runs-on: ubuntu-latest
+    needs: [docker, deploy-staging]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploiement Kubernetes - overlay production
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_PRODUCTION }}
+          IMAGE_TAG: ${{ needs.docker.outputs.version }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          if [ -z "$KUBE_CONFIG_B64" ]; then
+            echo "::notice::KUBE_CONFIG_PRODUCTION non configure : deploiement production ignore."
+            exit 0
+          fi
+          echo "$KUBE_CONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          kubectl apply -k k8s/overlays/production
+          kubectl -n ecommerce-prod set image deployment/ecommerce-backend \
+            ecommerce-backend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-backend:${IMAGE_TAG}
+          kubectl -n ecommerce-prod set image deployment/ecommerce-frontend \
+            ecommerce-frontend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-frontend:${IMAGE_TAG}
+          kubectl -n ecommerce-prod rollout status deployment/ecommerce-backend --timeout=300s
+          kubectl -n ecommerce-prod rollout status deployment/ecommerce-frontend --timeout=300s
+          if [ -n "$PRODUCTION_URL" ]; then
+            curl -fsS "$PRODUCTION_URL/health" >/dev/null && echo "Production OK"
+          fi
