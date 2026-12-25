@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+.git
+.env
+.env.*
+!.env.example
+reports
+.scannerwork
+npm-debug.log*
