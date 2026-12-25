@@ -1,0 +1,122 @@
+---
+# Configuration idempotente du cluster AKS apres provisionnement Terraform :
+# ingress, TLS, monitoring, logs et deploiement des applications.
+- name: Configurer le cluster AKS (Helm + Kubernetes)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - group_vars/all.yml
+
+  tasks:
+    - name: Verifier kubectl et helm
+      ansible.builtin.command: "{{ item }} version --client"
+      loop:
+        - kubectl
+        - helm
+      changed_when: false
+
+    - name: Ajouter les depots Helm
+      ansible.builtin.command: >-
+        helm repo add {{ item.name }} {{ item.url }} --force-update
+      loop: "{{ helm_repos }}"
+      changed_when: false
+
+    - name: Mettre a jour les depots Helm
+      ansible.builtin.command: helm repo update
+      changed_when: false
+
+    - name: Creer le namespace ingress-nginx
+      ansible.builtin.command: kubectl create namespace ingress-nginx --dry-run=client -o yaml
+      register: ingress_ns
+      changed_when: false
+
+    - name: Appliquer le namespace ingress-nginx
+      ansible.builtin.shell: kubectl create namespace ingress-nginx --dry-run=client -o yaml | kubectl apply -f -
+      changed_when: false
+
+    - name: Installer ingress-nginx (controleur d'ingress gratuit)
+      ansible.builtin.command: >-
+        helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx
+        --namespace ingress-nginx
+        --set controller.replicaCount=1
+        --set controller.resources.requests.cpu=50m
+        --set controller.resources.requests.memory=128Mi
+        --version {{ ingress_nginx_version }}
+        --wait --timeout 10m
+      changed_when: true
+
+    - name: Installer cert-manager (certificats TLS Let's Encrypt gratuits)
+      ansible.builtin.command: >-
+        helm upgrade --install cert-manager jetstack/cert-manager
+        --namespace cert-manager --create-namespace
+        --set crds.enabled=true
+        --version {{ cert_manager_version }}
+        --wait --timeout 10m
+      changed_when: true
+
+    - name: Appliquer le ClusterIssuer Let's Encrypt
+      ansible.builtin.command: kubectl apply -f {{ playbook_dir }}/../../k8s/base/cluster-issuer.yaml
+      changed_when: false
+
+    - name: Creer le namespace monitoring
+      ansible.builtin.shell: kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+      changed_when: false
+
+    - name: Installer kube-prometheus-stack (Prometheus, Grafana, Alertmanager)
+      ansible.builtin.command: >-
+        helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheus-stack
+        --namespace monitoring
+        --values {{ playbook_dir }}/../../monitoring/helm/kube-prometheus-stack-values.yaml
+        --version {{ kube_prometheus_version }}
+        --wait --timeout 15m
+      changed_when: true
+
+    - name: Appliquer les regles d'alerte et tableaux de bord applicatifs
+      ansible.builtin.command: kubectl apply -f {{ playbook_dir }}/../../monitoring/manifests/
+      changed_when: false
+
+    - name: Installer Loki (logs centralises)
+      ansible.builtin.command: >-
+        helm upgrade --install loki grafana/loki
+        --namespace monitoring
+        --values {{ playbook_dir }}/../../monitoring/helm/loki-values.yaml
+        --version {{ loki_version }}
+        --wait --timeout 10m
+      changed_when: true
+
+    - name: Installer Promtail (collecte des logs des pods)
+      ansible.builtin.command: >-
+        helm upgrade --install promtail grafana/promtail
+        --namespace monitoring
+        --values {{ playbook_dir }}/../../monitoring/helm/promtail-values.yaml
+        --version {{ promtail_version }}
+        --wait --timeout 10m
+      changed_when: true
+
+    - name: Deployer l'application en recette (staging)
+      ansible.builtin.command: kubectl apply -k {{ playbook_dir }}/../../k8s/overlays/staging
+      changed_when: false
+
+    - name: Deployer l'application en production
+      ansible.builtin.command: kubectl apply -k {{ playbook_dir }}/../../k8s/overlays/production
+      changed_when: false
+
+    - name: Attendre le demarrage des applications
+      ansible.builtin.command: >-
+        kubectl -n {{ item.namespace }} rollout status deployment/{{ item.deployment }} --timeout=300s
+      loop:
+        - { namespace: ecommerce-staging, deployment: ecommerce-backend }
+        - { namespace: ecommerce-staging, deployment: ecommerce-frontend }
+        - { namespace: ecommerce-prod, deployment: ecommerce-backend }
+        - { namespace: ecommerce-prod, deployment: ecommerce-frontend }
+      changed_when: false
+
+    - name: Afficher l'adresse IP publique de l'ingress
+      ansible.builtin.command: kubectl -n ingress-nginx get svc ingress-nginx-controller -o jsonpath={.status.loadBalancer.ingress[0].ip}
+      register: ingress_ip
+      changed_when: false
+
+    - name: Resume
+      ansible.builtin.debug:
+        msg: "Ingress IP : {{ ingress_ip.stdout }} - configurez les DNS ou /etc/hosts vers cette IP."

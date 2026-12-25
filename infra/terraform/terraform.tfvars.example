@@ -1,0 +1,8 @@
+subscription_id    = "00000000-0000-0000-0000-000000000000"
+project_name       = "ecommerce"
+environment        = "staging"
+location           = "francecentral"
+kubernetes_version = "1.30"
+node_vm_size       = "Standard_B2s"
+node_min_count     = 1
+node_max_count     = 2
