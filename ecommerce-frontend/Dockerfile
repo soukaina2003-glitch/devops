@@ -10,12 +10,15 @@ ARG VITE_API_BASE_URL=/api/v1
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
-FROM nginx:alpine
+# Image nginx non-root (utilisateur nginx, UID 101), sans secret integre.
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 
+USER 101
 COPY nginx.conf /etc/nginx/templates/default.conf.template
-COPY --from=build /app/dist /usr/share/nginx/html
+COPY --from=build --chown=101:101 /app/dist /usr/share/nginx/html
 
-ENV BACKEND_API_URL=http://backend:8080
+ENV BACKEND_API_URL=http://backend:8080 \
+    NGINX_RESOLVER=127.0.0.11
 
 EXPOSE 8080
 
