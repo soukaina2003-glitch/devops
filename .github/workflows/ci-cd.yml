@@ -201,13 +201,19 @@ jobs:
           KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_STAGING }}
           IMAGE_TAG: ${{ needs.docker.outputs.version }}
           STAGING_URL: ${{ vars.STAGING_URL }}
+          DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          JWT_SECRET: ${{ secrets.STAGING_JWT_SECRET }}
+          REDIS_PASSWORD: ${{ secrets.STAGING_REDIS_PASSWORD }}
         run: |
-          if [ -z "$KUBE_CONFIG_B64" ]; then
-            echo "::notice::KUBE_CONFIG_STAGING non configure : deploiement staging ignore."
+          if [ -z "$KUBE_CONFIG_B64" ] || [ -z "$DB_PASSWORD" ] || [ -z "$JWT_SECRET" ]; then
+            echo "::notice::Secrets de deploiement staging non configures : etape ignoree."
             exit 0
           fi
           echo "$KUBE_CONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
           export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          umask 077
+          printf 'DB_USERNAME=ecommerce\nDB_PASSWORD=%s\nJWT_SECRET=%s\nREDIS_PASSWORD=%s\n' \
+            "$DB_PASSWORD" "$JWT_SECRET" "${REDIS_PASSWORD:-$DB_PASSWORD}" > k8s/overlays/staging/secret.env
           kubectl version --client
           kubectl apply -k k8s/overlays/staging
           kubectl -n ecommerce-staging set image deployment/ecommerce-backend \
@@ -244,13 +250,19 @@ jobs:
           KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_PRODUCTION }}
           IMAGE_TAG: ${{ needs.docker.outputs.version }}
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          DB_PASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
+          JWT_SECRET: ${{ secrets.PRODUCTION_JWT_SECRET }}
+          REDIS_PASSWORD: ${{ secrets.PRODUCTION_REDIS_PASSWORD }}
         run: |
-          if [ -z "$KUBE_CONFIG_B64" ]; then
-            echo "::notice::KUBE_CONFIG_PRODUCTION non configure : deploiement production ignore."
+          if [ -z "$KUBE_CONFIG_B64" ] || [ -z "$DB_PASSWORD" ] || [ -z "$JWT_SECRET" ]; then
+            echo "::notice::Secrets de deploiement production non configures : etape ignoree."
             exit 0
           fi
           echo "$KUBE_CONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
           export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          umask 077
+          printf 'DB_USERNAME=ecommerce\nDB_PASSWORD=%s\nJWT_SECRET=%s\nREDIS_PASSWORD=%s\n' \
+            "$DB_PASSWORD" "$JWT_SECRET" "${REDIS_PASSWORD:-$DB_PASSWORD}" > k8s/overlays/production/secret.env
           kubectl apply -k k8s/overlays/production
           kubectl -n ecommerce-prod set image deployment/ecommerce-backend \
             ecommerce-backend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-backend:${IMAGE_TAG}

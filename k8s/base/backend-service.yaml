@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ecommerce-backend
+  labels:
+    app: ecommerce-backend
+spec:
+  type: ClusterIP
+  selector:
+    app: ecommerce-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

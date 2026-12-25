@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  SPRING_PROFILES_ACTIVE: "prod"
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  DB_NAME: "ecommerce_db"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  SEED_DEMO_DATA: "false"
+  SEED_ADMIN: "false"
+  SPRING_JPA_HIBERNATE_DDL_AUTO: "update"
+  BACKEND_API_URL: "http://ecommerce-backend:8080"
+  NGINX_RESOLVER: "kube-dns.kube-system.svc.cluster.local"

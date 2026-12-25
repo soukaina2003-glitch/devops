@@ -1,0 +1,77 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ecommerce-prod
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+secretGenerator:
+  - name: app-secrets
+    envs:
+      - secret.env
+
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: ecommerce-backend
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: ecommerce-frontend
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target:
+      group: autoscaling
+      version: v2
+      kind: HorizontalPodAutoscaler
+      name: ecommerce-backend
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 5
+  - target:
+      group: autoscaling
+      version: v2
+      kind: HorizontalPodAutoscaler
+      name: ecommerce-frontend
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 4
+  - target:
+      kind: Ingress
+      name: ecommerce
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: app.ecommerce.local
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: app.ecommerce.local
+  - target:
+      kind: ConfigMap
+      name: app-config
+    patch: |-
+      - op: add
+        path: /data/SEED_DEMO_DATA
+        value: "false"
