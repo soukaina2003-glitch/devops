@@ -108,6 +108,17 @@ jobs:
           done
           rm -rf "$TMP_K8S"
 
+      - name: Rapport Trivy lisible dans les logs (CRITICAL)
+        uses: aquasecurity/trivy-action@v0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+          format: table
+
       - name: Scan securite du code, des dependances, Docker et Terraform (Trivy)
         uses: aquasecurity/trivy-action@v0.35.0
         with:
