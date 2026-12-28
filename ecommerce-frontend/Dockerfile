@@ -11,7 +11,7 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
 # Image nginx non-root (utilisateur nginx, UID 101), sans secret integre.
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 USER 101
 COPY nginx.conf /etc/nginx/templates/default.conf.template
