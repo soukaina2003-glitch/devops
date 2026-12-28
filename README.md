@@ -244,7 +244,7 @@ POST /api/v1/auth/login
 Response:
 ```json
 {
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token": "<your-jwt-token>",
   "type": "Bearer",
   "id": 1,
   "username": "john_doe",

@@ -1,6 +1,9 @@
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 
-.PHONY: up down plan ansible k8s-staging k8s-prod
+.PHONY: up down plan ansible k8s-staging k8s-prod validate
+
+validate:
+	bash $(ROOT)/infra/scripts/validate-devsecops.sh
 
 up:
 	bash $(ROOT)/infra/scripts/up.sh

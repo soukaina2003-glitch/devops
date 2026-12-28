@@ -26,11 +26,6 @@
       ansible.builtin.command: helm repo update
       changed_when: false
 
-    - name: Creer le namespace ingress-nginx
-      ansible.builtin.command: kubectl create namespace ingress-nginx --dry-run=client -o yaml
-      register: ingress_ns
-      changed_when: false
-
     - name: Appliquer le namespace ingress-nginx
       ansible.builtin.shell: kubectl create namespace ingress-nginx --dry-run=client -o yaml | kubectl apply -f -
       changed_when: false
@@ -78,8 +73,10 @@
         helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheus-stack
         --namespace monitoring
         --values "{{ playbook_dir }}/../../monitoring/helm/kube-prometheus-stack-values.yaml"
+        {% if lookup('env', 'GRAFANA_ADMIN_PASSWORD') %}--set grafana.adminPassword="{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}"{% endif %}
         --version {{ kube_prometheus_version }}
         --wait --timeout 15m
+      no_log: true
       changed_when: true
 
     - name: Appliquer les regles d'alerte et tableaux de bord applicatifs

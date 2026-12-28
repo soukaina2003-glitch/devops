@@ -38,7 +38,7 @@ spec:
             team: devops
           annotations:
             summary: "Replicas manquants pour {{ $labels.deployment }}"
-            description: "{{ $value }} replica(s) disponible(s) contre {{ $labels.deployment }} attendu(s)."
+            description: "Le deployment {{ $labels.deployment }} (namespace {{ $labels.namespace }}) n'a que {{ $value }} replica(s) disponible(s)."
 
     - name: ecommerce.performance
       rules:

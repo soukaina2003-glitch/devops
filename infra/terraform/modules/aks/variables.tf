@@ -26,6 +26,15 @@ variable "node_max_count" {
   type = number
 }
 
+variable "authorized_ip_ranges" {
+  type = list(string)
+}
+
+variable "log_analytics_workspace_id" {
+  type    = string
+  default = ""
+}
+
 variable "tags" {
   type = map(string)
 }

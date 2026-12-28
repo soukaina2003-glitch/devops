@@ -27,11 +27,14 @@ jobs:
         env:
           KUBE_CONFIG_B64: ${{ inputs.environment == 'production' && secrets.KUBE_CONFIG_PRODUCTION || secrets.KUBE_CONFIG_STAGING }}
           REVISION: ${{ inputs.revision }}
+          TARGET_URL: ${{ inputs.environment == 'production' && vars.PRODUCTION_URL || vars.STAGING_URL }}
         run: |
           if [ -z "$KUBE_CONFIG_B64" ]; then
             echo "::error::Secret kubeconfig absent pour cet environnement"; exit 1
           fi
+          trap 'rm -f "$RUNNER_TEMP/kubeconfig"' EXIT
           echo "$KUBE_CONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          chmod 600 "$RUNNER_TEMP/kubeconfig"
           export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
           if [ "${{ inputs.environment }}" = "production" ]; then NS=ecommerce-prod; else NS=ecommerce-staging; fi
           for DEPLOY in ecommerce-backend ecommerce-frontend; do
@@ -43,3 +46,6 @@ jobs:
             kubectl -n "$NS" rollout status deployment/"$DEPLOY" --timeout=180s
           done
           kubectl -n "$NS" rollout history deployment/ecommerce-backend
+          if [ -n "$TARGET_URL" ]; then
+            curl -fsS "$TARGET_URL/health" >/dev/null && curl -fsS "$TARGET_URL/api/v1/products" >/dev/null && echo "Rollback verifie OK"
+          fi

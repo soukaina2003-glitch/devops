@@ -29,7 +29,7 @@ Avant `make up` : `export SLACK_WEBHOOK_URL="https://hooks.slack.com/services/..
 kubectl -n ecommerce-staging scale deployment/ecommerce-backend --replicas=0
 # 2) DeploymentReplicasUnavailable (environ 2 min) : image inexistante
 kubectl -n ecommerce-staging scale deployment/ecommerce-backend --replicas=1
-kubectl -n ecommerce-staging set image deployment/ecommerce-frontend ecommerce-frontend=ghcr.io/invalide/x:0
+kubectl -n ecommerce-staging set image deployment/ecommerce-frontend frontend=ghcr.io/invalide/x:0
 # restaurer
 kubectl -n ecommerce-staging rollout undo deployment/ecommerce-frontend
 # 3) PodCrashLooping : arreter le processus Redis plusieurs fois (attendre le redemarrage entre chaque)

@@ -46,6 +46,21 @@ variable "node_max_count" {
   default     = 2
 }
 
+variable "authorized_ip_ranges" {
+  description = "Plages CIDR autorisees a acceder au serveur API Kubernetes (ex: [\"203.0.113.10/32\"]). Obligatoire pour eviter l'exposition publique de l'API AKS."
+  type        = list(string)
+  validation {
+    condition     = length(var.authorized_ip_ranges) > 0 && !contains(var.authorized_ip_ranges, "0.0.0.0/0")
+    error_message = "Renseignez au moins une plage CIDR specifique (0.0.0.0/0 interdit)."
+  }
+}
+
+variable "log_analytics_workspace_id" {
+  description = "ID optionnel d'un workspace Log Analytics pour activer Container Insights (oms_agent)"
+  type        = string
+  default     = ""
+}
+
 variable "tags" {
   description = "Tags appliques aux ressources"
   type        = map(string)

@@ -111,6 +111,16 @@ spring:
     hibernate:
       ddl-auto: validate
 
+server:
+  port: 8080
+  error:
+    include-message: never
+    include-binding-errors: never
+
+# JWT Configuration (required via environment variable in prod profile)
+jwt:
+  secret: ${JWT_SECRET}
+
 logging:
   level:
     com.ecommerce: INFO

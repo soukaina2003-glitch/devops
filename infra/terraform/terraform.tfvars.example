@@ -4,5 +4,9 @@ environment        = "staging"
 location           = "francecentral"
 kubernetes_version = "1.30"
 node_vm_size       = "Standard_B2s_v2"
-node_min_count     = 1
-node_max_count     = 2
+node_min_count       = 1
+node_max_count       = 2
+# Limitez l'acces au serveur API AKS a votre IP publique (curl -s https://ifconfig.me)/32
+authorized_ip_ranges = ["203.0.113.10/32"]
+# Optionnel : active Container Insights (oms_agent)
+log_analytics_workspace_id = ""

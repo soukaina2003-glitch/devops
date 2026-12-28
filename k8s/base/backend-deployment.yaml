@@ -74,12 +74,17 @@ spec:
             failureThreshold: 30
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: uploads
+              mountPath: /app/uploads
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: uploads
           emptyDir: {}
       terminationGracePeriodSeconds: 30

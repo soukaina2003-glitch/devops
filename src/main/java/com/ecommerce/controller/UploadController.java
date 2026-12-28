@@ -57,6 +57,9 @@ public class UploadController {
 
     @GetMapping("/files/{filename:.+}")
     public ResponseEntity<byte[]> getFile(@PathVariable String filename) throws IOException {
+        if (filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
+            return ResponseEntity.badRequest().build();
+        }
         Path filePath = uploadDir.resolve(filename).normalize();
         if (!filePath.startsWith(uploadDir) || !Files.exists(filePath)) {
             return ResponseEntity.notFound().build();
@@ -64,6 +67,7 @@ public class UploadController {
         String contentType = Files.probeContentType(filePath);
         MediaType mediaType = contentType != null ? MediaType.parseMediaType(contentType) : MediaType.APPLICATION_OCTET_STREAM;
         return ResponseEntity.ok()
+                .header("X-Content-Type-Options", "nosniff")
                 .contentType(mediaType)
                 .body(Files.readAllBytes(filePath));
     }

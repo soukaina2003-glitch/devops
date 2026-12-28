@@ -16,12 +16,14 @@ FROM eclipse-temurin:17-jre-alpine
 
 WORKDIR /app
 
-# Copy the jar from build stage
-COPY --from=build /app/target/*.jar app.jar
+# Create a non-root user with explicit UID/GID matching Kubernetes securityContext
+RUN addgroup -g 10001 -S spring && adduser -u 10001 -S spring -G spring && \
+    mkdir -p /app/uploads && chown -R 10001:10001 /app
 
-# Create a non-root user
-RUN addgroup -S spring && adduser -S spring -G spring
-USER spring:spring
+# Copy the jar from build stage
+COPY --from=build --chown=10001:10001 /app/target/*.jar app.jar
+
+USER 10001:10001
 
 # Expose port
 EXPOSE 8080
@@ -30,5 +32,5 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD wget --quiet --tries=1 --spider http://127.0.0.1:8080/actuator/health || exit 1
 
-# Run the application
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Container-aware JVM settings
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

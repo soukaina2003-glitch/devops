@@ -1,0 +1,15 @@
+title = "EcomFlow DevSecOps Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore non-secret example templates and vendored build artifacts"
+paths = [
+  '''ecommerce-frontend/node_modules/''',
+  '''ecommerce-frontend/dist/''',
+  '''target/''',
+  '''(^|/)\.env\.example$''',
+  '''(^|/)secret\.env\.example$''',
+  '''(^|/)terraform\.tfvars\.example$''',
+]

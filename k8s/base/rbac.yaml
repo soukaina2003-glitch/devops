@@ -10,8 +10,9 @@ metadata:
   name: ecommerce-app-read
 rules:
   - apiGroups: [""]
-    resources: ["configmaps", "pods"]
-    verbs: ["get", "list", "watch"]
+    resources: ["configmaps"]
+    resourceNames: ["app-config"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
