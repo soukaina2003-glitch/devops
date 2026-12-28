@@ -24,6 +24,9 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Legacy data-fetching effects across 11 pages trigger React 19's new strict rule;
+      // keep visible as warnings until those pages are refactored.
+      'react-hooks/set-state-in-effect': 'warn',
     },
   },
 ])
