@@ -158,7 +158,7 @@ jobs:
           echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-frontend" >> "$GITHUB_ENV"
 
       - name: Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Connexion a GHCR
         if: github.event_name != 'pull_request'
