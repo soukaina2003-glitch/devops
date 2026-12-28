@@ -2,9 +2,9 @@ name: CI/CD - E-Commerce DevOps
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, devops]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, devops]
   workflow_dispatch:
 
 permissions:
