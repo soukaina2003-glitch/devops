@@ -23,10 +23,10 @@
 
 | Exigence | Réalisation | Fichier |
 |----------|-------------|---------|
-| Provisionnement Terraform | Resource Group + AKS dans un module réutilisable | `infra/terraform/`, `infra/terraform/modules/aks/` |
+| Provisionnement Terraform | Resource Group, réseau virtuel et AKS dans un module réutilisable | `infra/terraform/`, `infra/terraform/modules/aks/` |
 | Configuration Ansible idempotente | `helm upgrade --install` et `kubectl apply` rejouables | `infra/ansible/playbook.yml` |
 | Code versionné dans Git | Tout l'IaC est dans le dépôt, commits réguliers | historique Git |
-| État distant verrouillé | Backend Azure Storage + script de création | `infra/scripts/bootstrap-state.sh`, `infra/terraform/versions.tf` |
+| État distant verrouillé | Backend Azure Storage prêt, à activer après le script de création | `infra/scripts/bootstrap-state.sh`, `infra/terraform/versions.tf` |
 | Une commande détruit / recrée | `make up`, `make down` | `infra/Makefile`, `infra/scripts/` |
 
 ### 2.3 Cloud et conteneurs
@@ -52,7 +52,7 @@
 
 | Étape | Réalisation |
 |-------|-------------|
-| Code | Gitleaks (détection de secrets), SonarCloud (SAST), OWASP dependency-check Maven |
+| Code | Gitleaks (détection de secrets), SonarCloud (SAST), OWASP dependency-check Maven (si `NVD_API_KEY` est défini) |
 | Build | Trivy (dépendances, configuration, images Docker) : le pipeline échoue si vulnérabilité CRITICAL |
 | Déploiement | Secrets hors du code : GitHub Secrets → Secret Kubernetes généré à la volée, `secret.env` ignoré par Git |
 | Exécution | Images non root, `capabilities: drop ALL`, `allowPrivilegeEscalation: false`, RBAC minimal (`ecommerce-app`), NetworkPolicies (refus par défaut, flux autorisés uniquement), TLS Let's Encrypt, en-têtes de sécurité nginx |

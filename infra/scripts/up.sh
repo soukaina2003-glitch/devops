@@ -12,6 +12,8 @@ if [ ! -f "$TF_DIR/terraform.tfvars" ]; then
   exit 1
 fi
 
+bash "$ROOT/infra/scripts/gen-secrets.sh"
+
 echo "==> 1/3 Terraform : provisioning AKS"
 cd "$TF_DIR"
 terraform init -input=false

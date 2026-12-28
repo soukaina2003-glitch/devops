@@ -4,6 +4,21 @@ resource "azurerm_resource_group" "this" {
   tags     = var.tags
 }
 
+resource "azurerm_virtual_network" "this" {
+  name                = "vnet-${var.project_name}-${var.environment}"
+  location            = azurerm_resource_group.this.location
+  resource_group_name = azurerm_resource_group.this.name
+  address_space       = ["10.10.0.0/16"]
+  tags                = var.tags
+}
+
+resource "azurerm_subnet" "aks" {
+  name                 = "snet-aks"
+  resource_group_name  = azurerm_resource_group.this.name
+  virtual_network_name = azurerm_virtual_network.this.name
+  address_prefixes     = ["10.10.0.0/22"]
+}
+
 # Cluster AKS : plan de controle gratuit (sku_tier = Free), facturation limitee aux noeuds
 # (credits Azure for Students).
 resource "azurerm_kubernetes_cluster" "this" {
@@ -24,6 +39,7 @@ resource "azurerm_kubernetes_cluster" "this" {
     min_count            = var.node_min_count
     max_count            = var.node_max_count
     os_disk_size_gb      = 30
+    vnet_subnet_id       = azurerm_subnet.aks.id
     type                 = "VirtualMachineScaleSets"
   }
 

@@ -1,4 +1,4 @@
-# Test the E-Commerce API
+﻿# Test the E-Commerce API
 
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "E-Commerce Backend API Test Script" -ForegroundColor Cyan
@@ -9,7 +9,7 @@ $baseUrl = "http://localhost:8080/api/v1"
 # Test 1: Check if API is responding
 Write-Host "Test 1: Checking API health..." -ForegroundColor Yellow
 try {
-    $response = Invoke-WebRequest -Uri "$baseUrl/products" -Method GET
+    $response = Invoke-WebRequest -Uri "$baseUrl/products" -Method GET -UseBasicParsing
     Write-Host "✓ API is responding (Status: $($response.StatusCode))" -ForegroundColor Green
 } catch {
     Write-Host "✗ API is not responding" -ForegroundColor Red
@@ -25,7 +25,7 @@ $registerBody = @{
 } | ConvertTo-Json
 
 try {
-    $response = Invoke-WebRequest -Uri "$baseUrl/auth/register" -Method POST -Body $registerBody -ContentType "application/json"
+    $response = Invoke-WebRequest -Uri "$baseUrl/auth/register" -Method POST -Body $registerBody -ContentType "application/json" -UseBasicParsing
     Write-Host "✓ User registered successfully" -ForegroundColor Green
 } catch {
     if ($_.Exception.Response.StatusCode -eq 500) {
@@ -43,7 +43,7 @@ $loginBody = @{
 } | ConvertTo-Json
 
 try {
-    $response = Invoke-WebRequest -Uri "$baseUrl/auth/login" -Method POST -Body $loginBody -ContentType "application/json"
+    $response = Invoke-WebRequest -Uri "$baseUrl/auth/login" -Method POST -Body $loginBody -ContentType "application/json" -UseBasicParsing
     $loginData = $response.Content | ConvertFrom-Json
     $token = $loginData.token
     Write-Host "✓ Login successful" -ForegroundColor Green
@@ -61,7 +61,7 @@ try {
     $headers = @{
         "Authorization" = "Bearer $token"
     }
-    $response = Invoke-WebRequest -Uri "$baseUrl/products" -Method GET -Headers $headers
+    $response = Invoke-WebRequest -Uri "$baseUrl/products" -Method GET -Headers $headers -UseBasicParsing
     $products = $response.Content | ConvertFrom-Json
     Write-Host "✓ Products fetched successfully" -ForegroundColor Green
     Write-Host "  Total products: $($products.totalElements)" -ForegroundColor Gray
@@ -72,7 +72,7 @@ try {
 # Test 5: Get categories
 Write-Host "`nTest 5: Fetching categories..." -ForegroundColor Yellow
 try {
-    $response = Invoke-WebRequest -Uri "$baseUrl/categories" -Method GET
+    $response = Invoke-WebRequest -Uri "$baseUrl/categories" -Method GET -UseBasicParsing
     $categories = $response.Content | ConvertFrom-Json
     Write-Host "✓ Categories fetched successfully" -ForegroundColor Green
     Write-Host "  Total categories: $($categories.Count)" -ForegroundColor Gray

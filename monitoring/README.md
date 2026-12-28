@@ -20,23 +20,19 @@ Identifiants Grafana par defaut : `admin` / `change-me-grafana` (a changer dans 
 5. `HighCpuUsage` / `HighMemoryUsage` (avertissement) : > 80 % / 85 % des limites.
 6. `PodCrashLooping` (critique) : redemarrages repetes.
 
-## Tester 3 alertes (procedure de demonstration)
+## Tester 3 alertes
+
+Avant `make up` : `export SLACK_WEBHOOK_URL="https://hooks.slack.com/services/..."`
 
 ```bash
-# 1) BackendDown : couper le backend
+# 1) BackendDown (environ 1 min)
 kubectl -n ecommerce-staging scale deployment/ecommerce-backend --replicas=0
-# Attendre ~1 min, puis verifier dans Alertmanager : BackendDown = firing
-kubectl -n ecommerce-staging scale deployment/ecommerce-backend --replicas=2
-
-# 2) HighErrorRate : provoquer des 5xx (mauvaise URL d'API ou image invalide)
-kubectl -n ecommerce-staging set env deployment/ecommerce-backend DB_PASSWORD=wrong-password
-# Attendre le crash / erreurs, verifier l'alerte, puis restaurer :
-kubectl -n ecommerce-staging rollout undo deployment/ecommerce-backend
-
-# 3) HighResponseLatency ou HighCpuUsage : lancer une charge
-kubectl -n ecommerce-staging port-forward svc/ecommerce-backend 8080:8080 &
-for i in $(seq 1 200); do curl -s http://127.0.0.1:8080/api/v1/products >/dev/null & done
-# Verifier la latence P95 dans Grafana (dashboard E-Commerce - Vue DevOps)
+# 2) DeploymentReplicasUnavailable (environ 2 min) : image inexistante
+kubectl -n ecommerce-staging scale deployment/ecommerce-backend --replicas=1
+kubectl -n ecommerce-staging set image deployment/ecommerce-frontend ecommerce-frontend=ghcr.io/invalide/x:0
+# restaurer
+kubectl -n ecommerce-staging rollout undo deployment/ecommerce-frontend
+# 3) PodCrashLooping : arreter le processus Redis plusieurs fois (attendre le redemarrage entre chaque)
+kubectl -n ecommerce-staging exec redis-0 -- sh -c 'kill 1'
+kubectl -n ecommerce-staging get pod redis-0
 ```
-
-Pour recevoir les notifications par e-mail ou Slack, modifier la section `alertmanager.config` dans `helm/kube-prometheus-stack-values.yaml` puis relancer `make ansible`.

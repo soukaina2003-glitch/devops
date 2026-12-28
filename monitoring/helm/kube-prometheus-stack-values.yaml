@@ -24,6 +24,8 @@ alertmanager:
       limits:
         cpu: 200m
         memory: 192Mi
+    secrets:
+      - alertmanager-slack
   config:
     global:
       resolve_timeout: 5m
@@ -34,23 +36,15 @@ alertmanager:
       repeat_interval: 4h
       receiver: "null"
       routes:
-        - matchers: ['severity="critical"']
-          receiver: "null"
-          continue: false
-    # Pour recevoir les notifications, remplacez le receiver "null" par Slack ou e-mail :
-    #   slack:
-    #     slack_configs:
-    #       - api_url: "https://hooks.slack.com/services/REMPLACER"
-    #         channel: "#alertes-devops"
-    #   email:
-    #     email_configs:
-    #       - to: "etudiant@exemple.com"
-    #         from: "alertes@exemple.com"
-    #         smarthost: "smtp.gmail.com:587"
-    #         auth_username: "alertes@exemple.com"
-    #         auth_password_file: "/etc/alertmanager/secrets/smtp-password"
+        - matchers: ['team="devops"']
+          receiver: slack
     receivers:
       - name: "null"
+      - name: slack
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/url
+            channel: "#alertes-devops"
+            send_resolved: true
 
 grafana:
   enabled: true

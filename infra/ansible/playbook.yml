@@ -56,31 +56,41 @@
       changed_when: true
 
     - name: Appliquer le ClusterIssuer Let's Encrypt
-      ansible.builtin.command: kubectl apply -f {{ playbook_dir }}/../../k8s/base/cluster-issuer.yaml
+      ansible.builtin.command: kubectl apply -f "{{ playbook_dir }}/../../k8s/base/cluster-issuer.yaml"
       changed_when: false
 
     - name: Creer le namespace monitoring
       ansible.builtin.shell: kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
       changed_when: false
 
+    - name: Creer le secret du webhook Slack
+      ansible.builtin.shell: >-
+        kubectl -n monitoring create secret generic alertmanager-slack
+        --from-literal=url="$SLACK_WEBHOOK_URL"
+        --dry-run=client -o yaml | kubectl apply -f -
+      environment:
+        SLACK_WEBHOOK_URL: "{{ lookup('env', 'SLACK_WEBHOOK_URL') | default('https://hooks.slack.com/services/A_CONFIGURER', true) }}"
+      no_log: true
+      changed_when: false
+
     - name: Installer kube-prometheus-stack (Prometheus, Grafana, Alertmanager)
       ansible.builtin.command: >-
         helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheus-stack
         --namespace monitoring
-        --values {{ playbook_dir }}/../../monitoring/helm/kube-prometheus-stack-values.yaml
+        --values "{{ playbook_dir }}/../../monitoring/helm/kube-prometheus-stack-values.yaml"
         --version {{ kube_prometheus_version }}
         --wait --timeout 15m
       changed_when: true
 
     - name: Appliquer les regles d'alerte et tableaux de bord applicatifs
-      ansible.builtin.command: kubectl apply -f {{ playbook_dir }}/../../monitoring/manifests/
+      ansible.builtin.command: kubectl apply -f "{{ playbook_dir }}/../../monitoring/manifests/"
       changed_when: false
 
     - name: Installer Loki (logs centralises)
       ansible.builtin.command: >-
         helm upgrade --install loki grafana/loki
         --namespace monitoring
-        --values {{ playbook_dir }}/../../monitoring/helm/loki-values.yaml
+        --values "{{ playbook_dir }}/../../monitoring/helm/loki-values.yaml"
         --version {{ loki_version }}
         --wait --timeout 10m
       changed_when: true
@@ -89,17 +99,17 @@
       ansible.builtin.command: >-
         helm upgrade --install promtail grafana/promtail
         --namespace monitoring
-        --values {{ playbook_dir }}/../../monitoring/helm/promtail-values.yaml
+        --values "{{ playbook_dir }}/../../monitoring/helm/promtail-values.yaml"
         --version {{ promtail_version }}
         --wait --timeout 10m
       changed_when: true
 
     - name: Deployer l'application en recette (staging)
-      ansible.builtin.command: kubectl apply -k {{ playbook_dir }}/../../k8s/overlays/staging
+      ansible.builtin.command: kubectl apply -k "{{ playbook_dir }}/../../k8s/overlays/staging"
       changed_when: false
 
     - name: Deployer l'application en production
-      ansible.builtin.command: kubectl apply -k {{ playbook_dir }}/../../k8s/overlays/production
+      ansible.builtin.command: kubectl apply -k "{{ playbook_dir }}/../../k8s/overlays/production"
       changed_when: false
 
     - name: Attendre le demarrage des applications

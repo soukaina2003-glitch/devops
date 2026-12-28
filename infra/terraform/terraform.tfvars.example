@@ -3,6 +3,6 @@ project_name       = "ecommerce"
 environment        = "staging"
 location           = "francecentral"
 kubernetes_version = "1.30"
-node_vm_size       = "Standard_B2s"
+node_vm_size       = "Standard_B2s_v2"
 node_min_count     = 1
 node_max_count     = 2

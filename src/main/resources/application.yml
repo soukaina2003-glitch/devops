@@ -2,14 +2,9 @@ spring:
   application:
     name: ecommerce-backend
 
-ecommerce:
-  seed:
-    enabled: ${SEED_DEMO_DATA:false}
-    admin-enabled: ${SEED_ADMIN:false}
-  
   profiles:
     active: ${SPRING_PROFILE:dev}
-  
+
   jpa:
     show-sql: true
     hibernate:
@@ -24,6 +19,11 @@ ecommerce:
     type: redis
     redis:
       time-to-live: 3600000  # 1 hour in milliseconds
+
+ecommerce:
+  seed:
+    enabled: ${SEED_DEMO_DATA:false}
+    admin-enabled: ${SEED_ADMIN:false}
 
 server:
   port: 8080
@@ -42,6 +42,9 @@ management:
       probes:
         enabled: true
   metrics:
+    distribution:
+      percentiles-histogram:
+        "[http.server.requests]": true
     tags:
       application: ecommerce-backend
   prometheus:

@@ -11,14 +11,14 @@ spec:
     - name: ecommerce.availability
       rules:
         - alert: BackendDown
-          expr: up{job="ecommerce-backend"} == 0
+          expr: kube_deployment_status_replicas_available{deployment="ecommerce-backend"} == 0
           for: 1m
           labels:
             severity: critical
             team: devops
           annotations:
             summary: "Backend e-commerce indisponible"
-            description: "Prometheus ne joint plus /actuator/prometheus du backend depuis 1 minute (namespace {{ $labels.namespace }})."
+            description: "Aucun replica du backend disponible depuis 1 minute (namespace {{ $labels.namespace }})."
 
         - alert: AvailabilityBelowSLO
           expr: avg_over_time(up{job="ecommerce-backend"}[1h]) < 0.995
@@ -46,7 +46,7 @@ spec:
           expr: |
             sum by (namespace) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
             /
-            clamp_min(sum by (namespace) (rate(http_server_requests_seconds_count[5m])), 1)
+            sum by (namespace) (rate(http_server_requests_seconds_count[5m]))
             > 0.05
           for: 2m
           labels:

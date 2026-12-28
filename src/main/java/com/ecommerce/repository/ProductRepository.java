@@ -35,7 +35,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                         "AND (:categoryId IS NULL OR p.category.id = :categoryId) " +
                         "AND (:minPrice IS NULL OR p.price >= :minPrice) " +
                         "AND (:maxPrice IS NULL OR p.price <= :maxPrice) " +
-                        "AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')))")
+                        "AND (CAST(:search AS string) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))")
         Page<Product> findByFilters(
                         @Param("categoryId") Long categoryId,
                         @Param("minPrice") BigDecimal minPrice,
@@ -48,8 +48,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                         "AND (:categoryId IS NULL OR p.category.id = :categoryId) " +
                         "AND (:minPrice IS NULL OR p.price >= :minPrice) " +
                         "AND (:maxPrice IS NULL OR p.price <= :maxPrice) " +
-                        "AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) " +
-                        "OR LOWER(COALESCE(p.sku, '')) LIKE LOWER(CONCAT('%', :search, '%')))")
+                        "AND (CAST(:search AS string) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+                        "OR LOWER(COALESCE(p.sku, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))")
         Page<Product> findAdminByFilters(
                         @Param("available") Boolean available,
                         @Param("categoryId") Long categoryId,

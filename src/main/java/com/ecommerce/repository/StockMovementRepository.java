@@ -19,9 +19,9 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     @Query("SELECT m FROM StockMovement m JOIN FETCH m.product p WHERE " +
             "(:type IS NULL OR m.movementType = :type) " +
             "AND (:productId IS NULL OR p.id = :productId) " +
-            "AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')) " +
-            "OR LOWER(COALESCE(m.reason, '')) LIKE LOWER(CONCAT('%', :search, '%')) " +
-            "OR LOWER(COALESCE(m.performedBy, '')) LIKE LOWER(CONCAT('%', :search, '%'))) " +
+            "AND (CAST(:search AS string) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+            "OR LOWER(COALESCE(m.reason, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) " +
+            "OR LOWER(COALESCE(m.performedBy, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))) " +
             "AND (:startDate IS NULL OR m.createdAt >= :startDate) " +
             "AND (:endDate IS NULL OR m.createdAt <= :endDate)")
     Page<StockMovement> findByFilters(

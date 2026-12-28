@@ -16,7 +16,7 @@ env:
   REGISTRY: ghcr.io
   BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/ecommerce-backend
   FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/ecommerce-frontend
-  NODE_VERSION: '20'
+  NODE_VERSION: '22'
   JAVA_VERSION: '17'
 
 concurrency:
@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -61,6 +62,9 @@ jobs:
         if: ${{ env.SONAR_TOKEN != '' }}
         run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.host.url=https://sonarcloud.io -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }} -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
 
+      - name: Backend - dependances (OWASP, si NVD_API_KEY configure)
+        if: ${{ env.NVD_API_KEY != '' }}
+        run: mvn -B org.owasp:dependency-check-maven:12.1.0:check -DfailBuildOnCVSS=9
       - name: Backend - rapport de couverture (artefact)
         uses: actions/upload-artifact@v4
         with:
@@ -88,7 +92,7 @@ jobs:
         run: npm run build
 
       - name: Scan securite du code, des dependances, Docker et Terraform (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.35.0
         with:
           scan-type: fs
           scan-ref: .
@@ -98,6 +102,7 @@ jobs:
           exit-code: '1'
           format: sarif
           output: trivy-fs.sarif
+          limit-severities-for-sarif: true
 
       - name: Publication du rapport Trivy (SARIF)
         if: always()
@@ -166,7 +171,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Scan Trivy image backend (echec si CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.35.0
         with:
           image-ref: ${{ env.BACKEND_IMAGE }}:${{ steps.meta.outputs.version }}
           severity: CRITICAL
@@ -174,7 +179,7 @@ jobs:
           exit-code: '1'
 
       - name: Scan Trivy image frontend (echec si CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.35.0
         with:
           image-ref: ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.version }}
           severity: CRITICAL
@@ -215,11 +220,10 @@ jobs:
           printf 'DB_USERNAME=ecommerce\nDB_PASSWORD=%s\nJWT_SECRET=%s\nREDIS_PASSWORD=%s\n' \
             "$DB_PASSWORD" "$JWT_SECRET" "${REDIS_PASSWORD:-$DB_PASSWORD}" > k8s/overlays/staging/secret.env
           kubectl version --client
+          (cd k8s/overlays/staging && for app in backend frontend; do
+            kustomize edit set image "ghcr.io/soukaina2003-glitch/ecommerce-$app=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-$app:${IMAGE_TAG}"
+          done)
           kubectl apply -k k8s/overlays/staging
-          kubectl -n ecommerce-staging set image deployment/ecommerce-backend \
-            ecommerce-backend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-backend:${IMAGE_TAG}
-          kubectl -n ecommerce-staging set image deployment/ecommerce-frontend \
-            ecommerce-frontend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-frontend:${IMAGE_TAG}
           kubectl -n ecommerce-staging rollout status deployment/ecommerce-backend --timeout=300s
           kubectl -n ecommerce-staging rollout status deployment/ecommerce-frontend --timeout=300s
           if [ -n "$STAGING_URL" ]; then
@@ -263,11 +267,10 @@ jobs:
           umask 077
           printf 'DB_USERNAME=ecommerce\nDB_PASSWORD=%s\nJWT_SECRET=%s\nREDIS_PASSWORD=%s\n' \
             "$DB_PASSWORD" "$JWT_SECRET" "${REDIS_PASSWORD:-$DB_PASSWORD}" > k8s/overlays/production/secret.env
+          (cd k8s/overlays/production && for app in backend frontend; do
+            kustomize edit set image "ghcr.io/soukaina2003-glitch/ecommerce-$app=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-$app:${IMAGE_TAG}"
+          done)
           kubectl apply -k k8s/overlays/production
-          kubectl -n ecommerce-prod set image deployment/ecommerce-backend \
-            ecommerce-backend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-backend:${IMAGE_TAG}
-          kubectl -n ecommerce-prod set image deployment/ecommerce-frontend \
-            ecommerce-frontend=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecommerce-frontend:${IMAGE_TAG}
           kubectl -n ecommerce-prod rollout status deployment/ecommerce-backend --timeout=300s
           kubectl -n ecommerce-prod rollout status deployment/ecommerce-frontend --timeout=300s
           if [ -n "$PRODUCTION_URL" ]; then
