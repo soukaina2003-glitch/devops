@@ -34,7 +34,7 @@ jobs:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Detection de secrets (Gitleaks)
         run: |
@@ -143,7 +143,7 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Calcul de la version d'image
         id: meta
@@ -223,7 +223,7 @@ jobs:
       url: ${{ vars.STAGING_URL }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Deploiement Kubernetes - overlay staging
         env:
@@ -284,7 +284,7 @@ jobs:
       url: ${{ vars.PRODUCTION_URL }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Deploiement Kubernetes - overlay production
         env:
