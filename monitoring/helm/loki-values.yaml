@@ -23,6 +23,8 @@ loki:
     delete_request_store: filesystem
 
 singleBinary:
+  extraVolumeMounts: [{name: data, mountPath: /var/loki}]
+  extraVolumes: [{name: data, emptyDir: {}}]
   replicas: 1
   persistence:
     enabled: false

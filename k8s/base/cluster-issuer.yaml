@@ -5,7 +5,7 @@ metadata:
 spec:
   acme:
     # Remplacez par votre e-mail reel (Let's Encrypt est gratuit).
-    email: admin@example.com
+    email: Soukaina.Jabar@emsi-edu.ma
     server: https://acme-v02.api.letsencrypt.org/directory
     privateKeySecretRef:
       name: letsencrypt-prod-account-key
@@ -20,7 +20,7 @@ metadata:
   name: letsencrypt-staging
 spec:
   acme:
-    email: admin@example.com
+    email: Soukaina.Jabar@emsi-edu.ma
     server: https://acme-staging-v02.api.letsencrypt.org/directory
     privateKeySecretRef:
       name: letsencrypt-staging-account-key

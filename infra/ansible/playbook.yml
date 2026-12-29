@@ -10,10 +10,10 @@
 
   tasks:
     - name: Verifier kubectl et helm
-      ansible.builtin.command: "{{ item }} version --client"
+      ansible.builtin.command: "{{ item }}"
       loop:
-        - kubectl
-        - helm
+        - kubectl version --client
+        - helm version
       changed_when: false
 
     - name: Ajouter les depots Helm
@@ -32,9 +32,10 @@
 
     - name: Installer ingress-nginx (controleur d'ingress gratuit)
       ansible.builtin.command: >-
-        helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx
+        helm upgrade --install --force-conflicts ingress-nginx ingress-nginx/ingress-nginx
         --namespace ingress-nginx
         --set controller.replicaCount=1
+        --set-json 'controller.service.annotations={"service.beta.kubernetes.io/azure-load-balancer-health-probe-request-path":"/healthz"}'
         --set controller.resources.requests.cpu=50m
         --set controller.resources.requests.memory=128Mi
         --version {{ ingress_nginx_version }}
@@ -43,7 +44,7 @@
 
     - name: Installer cert-manager (certificats TLS Let's Encrypt gratuits)
       ansible.builtin.command: >-
-        helm upgrade --install cert-manager jetstack/cert-manager
+        helm upgrade --install --force-conflicts cert-manager jetstack/cert-manager
         --namespace cert-manager --create-namespace
         --set crds.enabled=true
         --version {{ cert_manager_version }}
@@ -70,7 +71,7 @@
 
     - name: Installer kube-prometheus-stack (Prometheus, Grafana, Alertmanager)
       ansible.builtin.command: >-
-        helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheus-stack
+        helm upgrade --install --force-conflicts kube-prometheus-stack prometheus-community/kube-prometheus-stack
         --namespace monitoring
         --values "{{ playbook_dir }}/../../monitoring/helm/kube-prometheus-stack-values.yaml"
         {% if lookup('env', 'GRAFANA_ADMIN_PASSWORD') %}--set grafana.adminPassword="{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}"{% endif %}
@@ -85,7 +86,7 @@
 
     - name: Installer Loki (logs centralises)
       ansible.builtin.command: >-
-        helm upgrade --install loki grafana/loki
+        helm upgrade --install --force-conflicts loki grafana/loki
         --namespace monitoring
         --values "{{ playbook_dir }}/../../monitoring/helm/loki-values.yaml"
         --version {{ loki_version }}
@@ -94,7 +95,7 @@
 
     - name: Installer Promtail (collecte des logs des pods)
       ansible.builtin.command: >-
-        helm upgrade --install promtail grafana/promtail
+        helm upgrade --install --force-conflicts promtail grafana/promtail
         --namespace monitoring
         --values "{{ playbook_dir }}/../../monitoring/helm/promtail-values.yaml"
         --version {{ promtail_version }}

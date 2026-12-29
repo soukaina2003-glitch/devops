@@ -22,10 +22,10 @@ patches:
     patch: |-
       - op: replace
         path: /spec/rules/0/host
-        value: staging.ecommerce.local
+        value: staging.51.138.195.82.sslip.io
       - op: replace
         path: /spec/tls/0/hosts/0
-        value: staging.ecommerce.local
+        value: staging.51.138.195.82.sslip.io
   - target:
       group: autoscaling
       version: v2
