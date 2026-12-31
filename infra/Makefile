@@ -12,7 +12,7 @@ down:
 	bash $(ROOT)/infra/scripts/down.sh
 
 plan:
-	cd $(ROOT)/infra/terraform && terraform init -input=false && terraform plan
+	bash $(ROOT)/infra/scripts/up.sh
 
 ansible:
 	cd $(ROOT)/infra/ansible && ansible-playbook -i localhost, playbook.yml

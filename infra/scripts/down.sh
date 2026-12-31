@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Detruit toute l'infrastructure Azure (un environnement recree par up.sh).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-cd "$ROOT/infra/terraform"
-terraform init -input=false
-terraform destroy -input=false -auto-approve
+echo "Refusing to destroy the adopted EcomFlow Azure VM and its network resources." >&2
+echo "Review infra/terraform/README.md before making any destructive infrastructure change." >&2
+exit 1

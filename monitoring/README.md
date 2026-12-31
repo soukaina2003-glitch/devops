@@ -1,15 +1,15 @@
 # Monitoring et logs (gratuit)
 
-La pile est installee par Ansible (`infra/ansible/playbook.yml`) dans le namespace `monitoring` :
+La pile de monitoring est déjà installée dans le namespace `monitoring`. Le playbook applicatif ne la réinstalle pas :
 
 | Composant | Role | Acces |
 |-----------|------|-------|
-| Prometheus (kube-prometheus-stack) | Collecte les metriques (pods, noeuds, `/actuator/prometheus` du backend) | `kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090` |
-| Grafana | Tableaux de bord (dashboard `E-Commerce - Vue DevOps`) | `kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80` |
-| Alertmanager | Envoi des alertes (Slack / e-mail) | `kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093:9093` |
-| Loki + Promtail | Logs centralises de tous les pods | Data source `Loki` deja ajoutee dans Grafana |
+| Prometheus | Collecte les metriques (pods, noeuds, `/actuator/prometheus` du backend) | `kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-prometheus 9090:9090` |
+| Grafana | Tableaux de bord (dashboard `E-Commerce - Vue DevOps`) | `kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80` |
+| Alertmanager | Envoi des alertes (Slack / e-mail) | `kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-alertmanager 9093:9093` |
+| Loki + Alloy | Logs centralises de tous les pods | Data source `Loki` deja ajoutee dans Grafana |
 
-Identifiants Grafana par defaut : `admin` / `change-me-grafana` (a changer dans `helm/kube-prometheus-stack-values.yaml`).
+Récupérer le mot de passe Grafana depuis le secret Kubernetes de cette installation; ne pas utiliser de mot de passe par défaut partagé.
 
 ## Alertes configurees (dans `manifests/alert-rules.yaml`)
 

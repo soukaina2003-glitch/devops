@@ -99,8 +99,8 @@ Ouvrir GitHub > onglet **Actions** > **CI/CD - E-Commerce DevOps** > dernier run
 |-----|--------------------|--------------------|
 | `quality` | Gitleaks, `mvn verify`, JaCoCo, `npm test`, `npm run build`, Trivy fs | Oui |
 | `docker` | Build des 2 images, scan Trivy, push GHCR (seulement sur `main`/`develop`) | Oui |
-| `deploy-staging` | Déploiement AKS | Ignoré proprement avec un message |
-| `deploy-production` | Déploiement AKS après validation | Ignoré proprement avec un message |
+| `deploy-staging` | Déploiement K3s via kubeconfig GitHub | Ignoré proprement si le secret n'est pas configuré |
+| `deploy-production` | Déploiement K3s après validation | Ignoré proprement si le secret n'est pas configuré |
 
 Résultat attendu sans configuration Azure : les jobs `quality` et `docker` sont verts, les jobs de déploiement affichent « Secrets de deploiement ... non configures : etape ignoree ».
 
@@ -147,28 +147,33 @@ act -j quality -P ubuntu-latest=catthehacker/ubuntu:act-latest
 
 ## 3. Tester le pipeline complet avec Azure for Students
 
-### 3.1 Créer le cluster
+### 3.1 Adopter le cluster K3s existant
 
 ```bash
 az login
 cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
-# renseigner subscription_id
+# renseigner subscription_id et admin_ssh_public_key
+# importer une seule fois les ressources avec infra/terraform/README.md
 make up
 ```
 
-Récupérer l'IP de l'ingress :
+`make up` affiche un plan Terraform sans l'appliquer. Vérifier que le plan ne remplace aucune ressource existante.
+
+Vérifier le cluster K3s avec son kubeconfig :
 
 ```bash
-kubectl -n ingress-nginx get svc ingress-nginx-controller
+kubectl get nodes
+kubectl get pods -A
 ```
 
 ### 3.2 Renseigner les secrets GitHub
 
-Créer le kubeconfig en base64 (Git Bash) :
+Récupérer le kubeconfig depuis la VM K3s via SSH; il contient des identifiants d'administration. Le garder hors du dépôt, avec des permissions privées, et ne jamais le coller dans un ticket ou une conversation. Adapter son endpoint `server:` pour qu'il soit joignable par le runner GitHub, sans exposer l'API Kubernetes publiquement.
 
 ```bash
-az aks get-credentials --resource-group rg-ecommerce-staging --name aks-ecommerce-staging --overwrite-existing
-cat ~/.kube/config | base64 -w0 > kubeconfig.b64
+ssh ubuntu@<IP_PUBLIQUE_VM> 'sudo cat /etc/rancher/k3s/k3s.yaml' > kubeconfig
+chmod 600 kubeconfig
+base64 -w0 kubeconfig > kubeconfig.b64
 ```
 
 GitHub > Settings > Secrets and variables > Actions :
@@ -208,10 +213,10 @@ Vérifier : `kubectl -n ecommerce-prod rollout history deployment/ecommerce-back
 Voir `monitoring/README.md`. Accès :
 
 ```bash
-kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
+kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
 # http://localhost:3000  admin / change-me-grafana
-kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090
-kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093:9093
+kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-prometheus 9090:9090
+kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-alertmanager 9093:9093
 ```
 
 Test d'alerte `BackendDown` :
@@ -224,19 +229,19 @@ kubectl -n ecommerce-staging scale deployment/ecommerce-backend --replicas=2
 
 Répéter avec les alertes décrites dans `monitoring/README.md` (erreurs 5xx, latence/CPU).
 
-### 3.6 Tester l'IaC : détruire et recréer
+### 3.6 Vérifier l'IaC sans détruire les ressources
 
 ```bash
-make down     # terraform destroy
-make up       # recréation complète
+make up       # vérifie l'état importé et affiche le plan Terraform
 ```
+
+Ne pas appliquer un plan qui propose de remplacer les ressources Azure existantes. `make down` est volontairement désactivé.
 
 ---
 
 ## 4. Nettoyage
 
 ```bash
-make down                 # supprime AKS et le resource group (arrête les coûts)
 # Supprimer localement les fichiers sensibles non versionnés :
 rm -f kubeconfig.b64 .env k8s/overlays/*/secret.env
 ```

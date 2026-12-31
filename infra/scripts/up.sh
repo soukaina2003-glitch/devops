@@ -1,31 +1,28 @@
 #!/usr/bin/env bash
-# Cree l'environnement complet en une commande : AKS (Terraform) + configuration (Ansible).
-# Prerequis : az login, terraform, kubectl, helm, ansible.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TF_DIR="$ROOT/infra/terraform"
-ANSIBLE_DIR="$ROOT/infra/ansible"
+TFVARS="$TF_DIR/terraform.tfvars"
 
-if [ ! -f "$TF_DIR/terraform.tfvars" ]; then
-  echo "Copiez infra/terraform/terraform.tfvars.example vers infra/terraform/terraform.tfvars et renseignez subscription_id."
+if [ ! -f "$TFVARS" ]; then
+  echo "Copy infra/terraform/terraform.tfvars.example to infra/terraform/terraform.tfvars and set subscription_id and admin_ssh_public_key." >&2
   exit 1
 fi
 
-bash "$ROOT/infra/scripts/gen-secrets.sh"
-
-echo "==> 1/3 Terraform : provisioning AKS"
 cd "$TF_DIR"
 terraform init -input=false
-terraform apply -input=false -auto-approve
 
-echo "==> 2/3 Kubeconfig"
-RG="$(terraform output -raw resource_group_name)"
-CLUSTER="$(terraform output -raw cluster_name)"
-az aks get-credentials --resource-group "$RG" --name "$CLUSTER" --overwrite-existing --only-show-errors
+for address in \
+  azurerm_public_ip.existing \
+  azurerm_network_interface.existing \
+  azurerm_linux_virtual_machine.existing
+do
+  if ! terraform state list | grep -Fqx "$address"; then
+    echo "Missing imported Terraform resource: $address" >&2
+    echo "Follow infra/terraform/README.md to import the existing Azure resources before planning." >&2
+    exit 1
+  fi
+done
 
-echo "==> 3/3 Ansible : ingress, TLS, monitoring, logs et applications"
-cd "$ANSIBLE_DIR"
-ansible-playbook -i localhost, playbook.yml
-
-echo "Termine. IP ingress : kubectl -n ingress-nginx get svc ingress-nginx-controller"
+terraform plan -input=false

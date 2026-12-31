@@ -16,5 +16,4 @@ resources:
   - rbac.yaml
   - network-policy.yaml
   - servicemonitor.yaml
-  - cluster-issuer.yaml
 

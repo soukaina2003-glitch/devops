@@ -3,8 +3,8 @@
 ## 1. Présentation
 
 - **Application** : plateforme e-commerce (Spring Boot 3 / Java 17 + React 19 / Vite), PostgreSQL 15, Redis 7.
-- **Cloud** : Azure for Students (AKS plan de contrôle gratuit, noeud `Standard_B2s`).
-- **Principe** : tous les outils sont gratuits et open source ; les fonctionnalités payantes sont remplacées par leurs équivalents gratuits (GitHub Actions et GHCR au lieu de GitLab CI/Harbor, SonarCloud gratuit, Let's Encrypt, Helm charts open source, Azure Storage pour l'état Terraform).
+- **Cloud** : Azure for Students (VM K3s existante `ecomflow-k3s`, taille `Standard_B2as_v2`).
+- **Principe** : GitHub Actions et GHCR, SonarCloud, Let's Encrypt et Helm charts open source sont utilisés; les ressources Azure consomment le crédit de l'abonnement.
 
 ## 2. Conformité au cahier des charges
 
@@ -23,11 +23,11 @@
 
 | Exigence | Réalisation | Fichier |
 |----------|-------------|---------|
-| Provisionnement Terraform | Resource Group, réseau virtuel et AKS dans un module réutilisable | `infra/terraform/`, `infra/terraform/modules/aks/` |
-| Configuration Ansible idempotente | `helm upgrade --install` et `kubectl apply` rejouables | `infra/ansible/playbook.yml` |
+| Terraform | Adoption de la VM, NIC et IP existantes; resource group et subnet référencés en lecture seule | `infra/terraform/` |
+| Déploiement Ansible idempotent | `kubectl apply -k` rejouable sur le Traefik existant | `infra/ansible/playbook.yml` |
 | Code versionné dans Git | Tout l'IaC est dans le dépôt, commits réguliers | historique Git |
 | État distant verrouillé | Backend Azure Storage prêt, à activer après le script de création | `infra/scripts/bootstrap-state.sh`, `infra/terraform/versions.tf` |
-| Une commande détruit / recrée | `make up`, `make down` | `infra/Makefile`, `infra/scripts/` |
+| Validation Terraform sûre | `make up` vérifie l'état importé et affiche un plan; `make down` est désactivé | `infra/Makefile`, `infra/scripts/` |
 
 ### 2.3 Cloud et conteneurs
 
@@ -43,7 +43,7 @@
 | Exigence | Réalisation | Fichier |
 |----------|-------------|---------|
 | Métriques CPU, mémoire, latence, erreurs | Prometheus + ServiceMonitor + métriques Micrometer `/actuator/prometheus` | `monitoring/helm/kube-prometheus-stack-values.yaml`, `k8s/base/servicemonitor.yaml`, `pom.xml` |
-| Logs centralisés | Loki + Promtail + datasource Grafana | `monitoring/helm/loki-values.yaml`, `monitoring/helm/promtail-values.yaml` |
+| Logs centralisés | Loki + Alloy + datasource Grafana | `monitoring/helm/loki-values.yaml`, `monitoring/` |
 | Alertes + notification | 8 règles PrometheusRule, Alertmanager (Slack/e-mail documentés) | `monitoring/manifests/alert-rules.yaml`, `monitoring/README.md` |
 | Tableaux de bord | Dashboard `E-Commerce - Vue DevOps` provisionné automatiquement | `monitoring/manifests/grafana-dashboard.yaml` |
 | Objectifs | 99,5 % disponibilité (`AvailabilityBelowSLO`), < 300 ms (`HighResponseLatency`), détection < 5 min (`for` de 1 à 3 min) | `monitoring/manifests/alert-rules.yaml` |
@@ -64,12 +64,11 @@
 | GitHub (dépôt public, Actions, GHCR) | 0 |
 | SonarCloud (projet public) | 0 |
 | Let's Encrypt | 0 |
-| Prometheus, Grafana, Loki, Promtail, ingress-nginx, cert-manager | 0 |
-| AKS plan de contrôle (`sku_tier = Free`) | 0 |
-| Noeuds AKS `Standard_B2s` (1-2) + disques | débités du crédit Azure for Students (100 USD) |
+| Prometheus, Grafana, Loki, Alloy, Traefik, cert-manager | déjà installés sur le cluster |
+| VM K3s `Standard_B2as_v2` + disque et IP | débités du crédit Azure for Students |
 | Azure Storage (état Terraform) | quelques centimes / mois, crédit étudiant |
 
-Astuce : `make down` après la démonstration pour ne plus consommer de crédit.
+La VM est existante et gérée par Terraform; ne pas lancer `terraform destroy` pour réduire les coûts.
 
 ## 4. Démonstration finale (15 min)
 
@@ -79,7 +78,7 @@ Astuce : `make down` après la démonstration pour ne plus consommer de crédit.
 4. Nouvelle version volontairement cassée → rollback via workflow, service rétabli en < 5 min.
 5. Grafana : dashboard E-Commerce, montée en charge HPA, logs Loki.
 6. Alertmanager : 3 alertes déclenchées (voir `monitoring/README.md`).
-7. `make down` puis `make up` : infrastructure recréée en une commande.
+7. `make up` : vérifier que le plan Terraform ne propose pas de remplacement des ressources existantes.
 
 ## 5. Limites et améliorations possibles
 

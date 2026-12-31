@@ -1,6 +1,6 @@
 # Guide d'installation et de démonstration
 
-Tout est gratuit : GitHub (Actions, GHCR, dépôt public), SonarCloud, Let's Encrypt, Helm charts open source, et Azure for Students (crédit de 100 USD, plan de contrôle AKS gratuit).
+Le projet utilise GitHub Actions, GHCR, SonarCloud, Let's Encrypt, Helm charts open source et les ressources Azure for Students existantes. Les ressources Azure consomment le crédit de l'abonnement.
 
 ## 1. Prérequis
 
@@ -8,7 +8,7 @@ Tout est gratuit : GitHub (Actions, GHCR, dépôt public), SonarCloud, Let's Enc
 |-------|---------|-------|
 | Git | 2.x | versionnement |
 | Azure CLI (`az`) | 2.60+ | connexion Azure for Students |
-| Terraform | 1.6+ | provisionnement AKS |
+| Terraform | 1.6+ | adoption des ressources Azure existantes |
 | kubectl | 1.30+ | déploiement Kubernetes |
 | Helm | 3.14+ | installation du monitoring |
 | Ansible | 2.16+ | configuration idempotente |
@@ -27,36 +27,38 @@ sudo apt-get update && sudo apt-get install -y ansible kubectl
 
 1. Créer le compte sur https://azure.microsoft.com/free/students (e-mail étudiant EMSI).
 2. Se connecter : `az login` puis `az account show --query id -o tsv`.
-3. Limiter les coûts : un seul cluster, 1 noeud `Standard_B2s`, `terraform destroy` après la démonstration.
+3. La VM existante `ecomflow-k3s` est de taille `Standard_B2as_v2`; surveiller les coûts Azure for Students.
 
-## 3. Créer l'infrastructure complète en une commande
+## 3. Adopter l'infrastructure Azure existante
 
 ```bash
 cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
-# Renseigner subscription_id dans infra/terraform/terraform.tfvars
+# Renseigner subscription_id et admin_ssh_public_key dans le fichier local.
+# L'exemple de clé publique est disponible dans Azure Cloud Shell :
+az vm show -g rg-ecomflow -n ecomflow-k3s \
+  --query "osProfile.linuxConfiguration.ssh.publicKeys[].keyData" -o tsv
 
-# (Optionnel mais recommandé) état Terraform distant verrouillé
-bash infra/scripts/bootstrap-state.sh
-# Coller le bloc backend affiché dans infra/terraform/versions.tf (le décommenter)
-
-# Créer AKS + ingress + TLS + monitoring + logs + applications (recette et production)
-make up
-# équivaut à : bash infra/scripts/up.sh
-
-# Detruire puis recréer entièrement (critère IaC)
-make down && make up
 ```
 
-À la fin, récupérer l'IP publique de l'ingress :
+Avant `make up`, importer une seule fois les ressources avec les commandes de [infra/terraform/README.md](../infra/terraform/README.md). `make up` vérifie l'état importé et affiche un plan; il n'applique aucun changement.
 
 ```bash
-kubectl -n ingress-nginx get svc ingress-nginx-controller
+make up
 ```
 
-Pour un domaine réel (TLS Let's Encrypt), créer des enregistrements DNS `A` vers cette IP pour
-`dev.ecommerce.local`, `staging.ecommerce.local`, `app.ecommerce.local` (ou adapter les hôtes dans
-`k8s/overlays/*/kustomization.yaml`) et remplacer l'e-mail ACME dans `k8s/base/cluster-issuer.yaml`.
-Pour un test local sans DNS, ajouter l'IP dans `/etc/hosts` et utiliser `curl -k`.
+Ne pas exécuter `terraform destroy` ni tenter de recréer la VM pour une démonstration. `make down` est volontairement désactivé pour protéger les ressources existantes. Pour accéder au cluster K3s, utiliser le kubeconfig du serveur et l'IP publique Terraform; ne pas utiliser `az aks get-credentials`.
+
+Le cluster a déjà Traefik, cert-manager et le monitoring. Après avoir configuré et testé `kubectl`, déployer seulement l'application :
+
+```bash
+bash infra/scripts/gen-secrets.sh
+ansible-playbook -i localhost, infra/ansible/playbook.yml
+```
+
+Le playbook vérifie Traefik et applique les overlays staging et production; il ne réinstalle pas les composants du cluster.
+Pour obtenir un certificat Let's Encrypt, remplacer les noms `*.ecommerce.local` par des noms de domaine que tu contrôles,
+créer les enregistrements DNS vers l'IP publique, renseigner un e-mail réel dans `k8s/base/cluster-issuer.yaml`, puis appliquer cet émetteur une fois avec `kubectl apply -f k8s/base/cluster-issuer.yaml`.
+Sans domaine réel, Let's Encrypt ne peut pas émettre de certificat pour `*.ecommerce.local`; mapper le nom d'hôte choisi vers l'IP publique dans le fichier hosts local et accepter l'avertissement de certificat du cluster de démonstration.
 
 ## 4. Pipeline CI/CD GitHub Actions
 
@@ -69,8 +71,8 @@ Pousser le dépôt sur GitHub (public = Actions et GHCR gratuits). Le workflow
 
 | Nom | Type | Rôle |
 |-----|------|------|
-| `KUBE_CONFIG_STAGING` | secret | kubeconfig base64 du cluster : `az aks get-credentials ... && cat ~/.kube/config \| base64 -w0` |
-| `KUBE_CONFIG_PRODUCTION` | secret | même cluster (ou second cluster) pour la production |
+| `KUBE_CONFIG_STAGING` | secret | kubeconfig K3s encodé en base64, sans le commiter |
+| `KUBE_CONFIG_PRODUCTION` | secret | kubeconfig du cluster de production (même cluster pour une démonstration) |
 | `STAGING_DB_PASSWORD`, `STAGING_JWT_SECRET`, `STAGING_REDIS_PASSWORD` | secrets | secrets de l'application en recette |
 | `PRODUCTION_DB_PASSWORD`, `PRODUCTION_JWT_SECRET`, `PRODUCTION_REDIS_PASSWORD` | secrets | secrets de l'application en production |
 | `SONAR_TOKEN` | secret | token SonarCloud (optionnel : l'étape est ignorée sans token) |
@@ -79,6 +81,7 @@ Pousser le dépôt sur GitHub (public = Actions et GHCR gratuits). Le workflow
 | `STAGING_URL`, `PRODUCTION_URL` | variables | URL de smoke test (`https://staging.ecommerce.local`) |
 
 Sans kubeconfig, le pipeline s'arrête après le scan des images (build, tests et scans restent exécutés).
+Le runner GitHub doit pouvoir joindre l'API K3s configurée dans le kubeconfig. Ne pas exposer le port `6443` à `0.0.0.0/0`; utiliser une connexion réseau restreinte ou déployer manuellement depuis une machine autorisée.
 
 ### 4.3 Validation manuelle de la production
 

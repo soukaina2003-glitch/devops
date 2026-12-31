@@ -1,72 +1,93 @@
 variable "subscription_id" {
-  description = "ID de l'abonnement Azure for Students (az account show --query id -o tsv)"
+  description = "Azure subscription containing the target VM and networking resources."
   type        = string
-  default     = ""
 }
 
-variable "project_name" {
-  description = "Prefixe des ressources"
+variable "resource_group_name" {
+  description = "Existing resource group to adopt."
   type        = string
-  default     = "ecommerce"
+  default     = "GR-SOUKAINA"
 }
 
-variable "environment" {
-  description = "Environnement cible"
+variable "virtual_network_name" {
+  description = "Existing virtual network used by the VM."
   type        = string
-  default     = "staging"
+  default     = "soukaina20262-vnet"
 }
 
-variable "location" {
-  description = "Region Azure (proche du Maroc : westeurope ou francecentral)"
+variable "subnet_name" {
+  description = "Existing subnet used by the VM NIC."
   type        = string
-  default     = "francecentral"
+  default     = "default"
 }
 
-variable "kubernetes_version" {
-  description = "Version Kubernetes AKS"
+variable "network_interface_name" {
+  description = "Existing VM network interface."
   type        = string
-  default     = "1.30"
+  default     = "soukaina20262190_z1"
 }
 
-variable "node_vm_size" {
-  description = "Taille des noeuds (Standard_B2s ou Standard_B2as_v2 pour limiter le cout)"
+variable "public_ip_name" {
+  description = "Existing static public IP attached to the NIC."
   type        = string
-  default     = "Standard_B2s"
+  default     = "soukaina20262-ip"
 }
 
-variable "node_min_count" {
-  description = "Nombre minimal de noeuds"
-  type        = number
-  default     = 1
-}
-
-variable "node_max_count" {
-  description = "Nombre maximal de noeuds (HPA)"
-  type        = number
-  default     = 2
-}
-
-variable "authorized_ip_ranges" {
-  description = "Plages CIDR autorisees a acceder au serveur API Kubernetes (ex: [\"203.0.113.10/32\"]). Obligatoire pour eviter l'exposition publique de l'API AKS."
-  type        = list(string)
-  validation {
-    condition     = length(var.authorized_ip_ranges) > 0 && !contains(var.authorized_ip_ranges, "0.0.0.0/0")
-    error_message = "Renseignez au moins une plage CIDR specifique (0.0.0.0/0 interdit)."
-  }
-}
-
-variable "log_analytics_workspace_id" {
-  description = "ID optionnel d'un workspace Log Analytics pour activer Container Insights (oms_agent)"
+variable "virtual_machine_name" {
+  description = "Existing Linux VM to adopt."
   type        = string
-  default     = ""
+  default     = "soukaina20262"
+}
+
+variable "os_disk_name" {
+  description = "Existing managed OS disk attached to the VM."
+  type        = string
+  default     = "soukaina20262_OsDisk_1_6b2faea762624072b37caea20bb19314"
+}
+
+variable "admin_username" {
+  description = "Existing Linux administrator username."
+  type        = string
+  default     = "soukaina20262"
+}
+
+variable "admin_ssh_public_key" {
+  description = "Existing SSH public key configured on the VM. Never use a private key here."
+  type        = string
+}
+
+variable "vm_size" {
+  description = "Existing Azure VM size."
+  type        = string
+  default     = "Standard_B2als_v2"
+}
+
+variable "availability_zone" {
+  description = "Availability zone used by the existing VM and public IP."
+  type        = string
+  default     = "1"
+}
+
+variable "network_interface_ip_configuration_name" {
+  description = "Name of the primary IP configuration on the existing NIC."
+  type        = string
+  default     = "ipconfig1"
+}
+
+variable "os_disk_storage_account_type" {
+  description = "Existing OS disk storage type."
+  type        = string
+  default     = "Standard_LRS"
+}
+
+variable "image_version" {
+  description = "Ubuntu image version selector originally used to create the VM."
+  type        = string
+  default     = "latest"
 }
 
 variable "tags" {
-  description = "Tags appliques aux ressources"
+  description = "Tags configured on the VM, NIC, and public IP."
   type        = map(string)
-  default = {
-    project     = "ecommerce-devops"
-    owner       = "student"
-    managed_by  = "terraform"
-  }
+  default     = {}
 }

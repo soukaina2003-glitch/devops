@@ -62,10 +62,10 @@ A production-grade, scalable e-commerce platform built with **Spring Boot** (Bac
 
 Ce dépôt implemente le cahier des charges DevOps EMSI avec des outils **gratuits** :
 
-- **CI/CD** : GitHub Actions (`.github/workflows/ci-cd.yml`) : tests, couverture JaCoCo, SonarCloud, Gitleaks, Trivy, images GHCR, deploiement AKS recette automatique et production avec validation manuelle. Rollback : `.github/workflows/rollback.yml`.
-- **IaC** : Terraform (AKS Azure for Students, etat distant Azure Storage) + Ansible idempotent dans `infra/`. Une commande : `make up` / `make down`.
+- **CI/CD** : GitHub Actions (`.github/workflows/ci-cd.yml`) : tests, couverture JaCoCo, SonarCloud, Gitleaks, Trivy, images GHCR, deploiement K3s recette automatique et production avec validation manuelle. Rollback : `.github/workflows/rollback.yml`.
+- **IaC** : Terraform adopte la VM K3s, sa NIC et son IP publiques existantes; Ansible déploie les applications sur le Traefik existant. `make up` affiche un plan après import, `make down` est désactivé pour protéger les ressources.
 - **Kubernetes** : Kustomize dans `k8s/` (base + overlays dev, staging, production) : deployments, services, ingress TLS, HPA, RBAC, NetworkPolicies, secrets.
-- **Monitoring** : Prometheus, Grafana, Alertmanager, Loki et Promtail dans `monitoring/` (dashboard E-Commerce et 8 regles d'alerte).
+- **Monitoring** : Prometheus, Grafana, Alertmanager, Loki et Alloy dans `monitoring/` (dashboard E-Commerce et 8 regles d'alerte).
 - **Documentation** : [guide d'installation](docs/INSTALL.md), [architecture](docs/ARCHITECTURE.md), [rapport final](docs/REPORT.md), [monitoring](monitoring/README.md).
 
 ## 🔁 Backend Jenkins Pipeline

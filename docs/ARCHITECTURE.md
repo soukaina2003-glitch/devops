@@ -1,6 +1,6 @@
 # Architecture DevOps cible
 
-Chaîne DevOps de bout en bout pour la plateforme e-commerce (Spring Boot + React), 100 % gratuite, hébergée sur Azure for Students (AKS).
+Chaîne DevOps de bout en bout pour la plateforme e-commerce (Spring Boot + React), hébergée sur les ressources Azure for Students existantes.
 
 ```
  Développeur
@@ -19,7 +19,7 @@ Chaîne DevOps de bout en bout pour la plateforme e-commerce (Spring Boot + Reac
  │ 2. Docker  : build images backend + frontend (non-root)              │
  │              scan Trivy images (échec si CRITIQUE)                   │
  │              push vers GHCR (ghcr.io/<owner>/ecommerce-*)            │
- │ 3. Deploy  : staging automatique sur AKS (environnement staging)     │
+ │ 3. Deploy  : staging automatique sur K3s (environnement staging)     │
  │              production après validation manuelle (environment prod) │
  └──────────────────────────────────────────────────────────────────────┘
      │                                    │
@@ -27,14 +27,14 @@ Chaîne DevOps de bout en bout pour la plateforme e-commerce (Spring Boot + Reac
  Azure for Students                 Monitoring (namespace monitoring)
  ┌───────────────────────────┐      ┌──────────────────────────────────┐
  │ Terraform (infra/terraform)│      │ Prometheus (kube-prometheus-stack)│
- │  - Resource Group          │      │ Grafana (dashboard E-Commerce)    │
- │  - AKS Free tier (1-2 B2s) │      │ Alertmanager (règles + Slack/mail)│
- │ Ansible (infra/ansible)    │      │ Loki + Promtail (logs pods)       │
- │  - ingress-nginx           │      └──────────────────────────────────┘
- │  - cert-manager (Let's Enc.)│                  ▲
- │  - monitoring              │                  │ scrape /actuator/prometheus
- │  - déploiement Kustomize   │      ┌───────────┴──────────────────┐
- └───────────────────────────┘      │ AKS - 3 environnements isolés │
+ │  - VM K3s existante        │      │ Grafana (dashboard E-Commerce)    │
+ │  - NIC + IP existants      │      │ Alertmanager (règles + Slack/mail)│
+ │ Ansible (infra/ansible)    │      │ Loki + Alloy (logs pods)          │
+ │  - déploiement Kustomize   │      └──────────────────────────────────┘
+ │ Traefik K3s existant       │                  ▲
+ │ cert-manager + monitoring  │                  │ scrape /actuator/prometheus
+ │ déjà installés             │      ┌───────────┴──────────────────┐
+ └───────────────────────────┘       │ K3s - 3 environnements isolés │
                                     │ ecommerce-dev (dev)           │
                                     │ ecommerce-staging (recette)   │
                                     │ ecommerce-prod (production)   │
@@ -52,11 +52,11 @@ Chaîne DevOps de bout en bout pour la plateforme e-commerce (Spring Boot + Reac
 | Code | GitHub, branches `main` protégée, `develop`, `feature/*` | `docs/INSTALL.md` |
 | CI | GitHub Actions (tests, couverture, SAST, secrets, Trivy) | `.github/workflows/ci-cd.yml` |
 | Artefacts | Images Docker versionnées `sha` + `latest` dans GHCR | `Dockerfile`, `ecommerce-frontend/Dockerfile` |
-| CD | Kustomize + kubectl sur AKS : staging auto, production manuelle | `k8s/`, `.github/workflows/ci-cd.yml` |
+| CD | Kustomize + kubectl sur K3s : staging auto, production manuelle | `k8s/`, `.github/workflows/ci-cd.yml` |
 | Rollback | `kubectl rollout undo` (< 5 min) | `.github/workflows/rollback.yml` |
-| IaC | Terraform (provisionnement AKS, état distant Azure Storage) + Ansible (configuration idempotente) | `infra/` |
-| Cloud | Azure for Students : AKS plan de contrôle gratuit, 1 noeud `Standard_B2s` | `infra/terraform/modules/aks` |
-| Monitoring | Prometheus, Grafana, Alertmanager, Loki, Promtail | `monitoring/` |
+| IaC | Terraform (adoption de la VM, NIC et IP existantes) + Ansible (configuration idempotente) | `infra/` |
+| Cloud | Azure for Students : VM K3s `ecomflow-k3s` en `francecentral` | `infra/terraform` |
+| Monitoring | Prometheus, Grafana, Alertmanager, Loki, Alloy | `monitoring/` |
 | Sécurité | Gitleaks, SonarCloud, Trivy, images non-root, secrets Kubernetes, RBAC, NetworkPolicies, TLS | pipeline + `k8s/base/` |
 
 ## Boucle de retour
